@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presença QR - Escola Júlio Ribeiro</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="PWA para cadastro de alunos e registro de presença diária por QR Code." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="hero__content">
+      <div>
+        <p class="badge">PWA escolar sem React</p>
+        <h1>Presença diária com QR Code</h1>
+        <p class="hero__text">
+          Cadastre o aluno na planilha, gere o QR individual e registre somente a presença do dia.
+          No mesmo dia o sistema não duplica a presença.
+        </p>
+      </div>
+
+      <div class="hero__card">
+        <label class="field">
+          <span>Nome da escola</span>
+          <input id="schoolName" type="text" placeholder="Ex.: Escola Júlio Ribeiro" />
+        </label>
+
+        <label class="field">
+          <span>URL do Web App</span>
+          <input id="webhookUrl" type="url" value="https://script.google.com/macros/s/AKfycbyO2AkBJF4Q_zPVIHReXSwsfgpFSPqZDPZtKvCopo0CNKuBgqVrAi19ie4XVN20jO3H/exec" />
+        </label>
+
+        <p class="helper">
+          Esta versão usa um método compatível com publicação estática para falar com o Apps Script.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="feedback" class="feedback hidden"></section>
+
+    <section class="stats">
+      <article class="card stat">
+        <h2>Alunos locais</h2>
+        <strong id="totalStudents">0</strong>
+        <span>gerados neste aparelho</span>
+      </article>
+      <article class="card stat">
+        <h2>Presenças hoje</h2>
+        <strong id="todayAttendances">0</strong>
+        <span>registradas neste aparelho</span>
+      </article>
+      <article class="card stat">
+        <h2>Último status</h2>
+        <strong id="lastStatus">--</strong>
+        <span>retorno da leitura</span>
+      </article>
+    </section>
+
+    <nav class="tabs">
+      <button class="tab is-active" data-tab="panel">Painel</button>
+      <button class="tab" data-tab="students">Cadastro</button>
+      <button class="tab" data-tab="scanner">Leitura</button>
+      <button class="tab" data-tab="history">Histórico</button>
+    </nav>
+
+    <section class="tab-panel is-active" id="panel">
+      <div class="grid grid--2">
+        <article class="card">
+          <div class="card__head">
+            <h3>Últimas leituras</h3>
+            <span class="pill" id="todayLabel"></span>
+          </div>
+          <div id="latestLogs" class="stack"></div>
+        </article>
+
+        <article class="card">
+          <div class="card__head">
+            <h3>Como funciona</h3>
+            <span class="pill" id="integrationBadge">Conectado</span>
+          </div>
+
+          <div class="info-box">
+            <h4>Cadastro</h4>
+            <p>Ao cadastrar, o aluno é enviado para a aba <strong>Alunos</strong> da planilha e o QR é gerado no app.</p>
+          </div>
+
+          <div class="info-box">
+            <h4>Leitura</h4>
+            <p>Ao escanear, o sistema procura o aluno na planilha e registra somente a presença do dia na aba <strong>Presencas</strong>.</p>
+          </div>
+
+          <div class="info-box">
+            <h4>Sem duplicidade</h4>
+            <p>Se o mesmo aluno for lido novamente no mesmo dia, o sistema responde que a presença de hoje já foi registrada.</p>
+          </div>
+
+          <button id="installBtn" class="btn btn--secondary hidden" type="button">Instalar app</button>
+        </article>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="students">
+      <div class="grid grid--2">
+        <article class="card">
+          <h3>Novo aluno</h3>
+
+          <form id="studentForm" class="form">
+            <label class="field">
+              <span>Nome do aluno</span>
+              <input id="studentName" type="text" required placeholder="Ex.: Maria Oliveira" />
+            </label>
+
+            <label class="field">
+              <span>Sala</span>
+              <input id="studentRoom" type="text" required placeholder="Ex.: 1º A" />
+            </label>
+
+            <label class="field">
+              <span>RA</span>
+              <input id="studentRa" type="text" required placeholder="Ex.: 00012345" />
+            </label>
+
+            <button class="btn" type="submit">Cadastrar aluno na planilha</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card__head">
+            <h3>QR Codes gerados</h3>
+            <input id="studentSearch" class="search" type="search" placeholder="Buscar aluno" />
+          </div>
+
+          <div id="studentList" class="student-grid"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="scanner">
+      <div class="grid grid--2">
+        <article class="card">
+          <div class="card__head">
+            <h3>Leitura do QR Code</h3>
+            <span class="pill">Presença do dia</span>
+          </div>
+
+          <p class="helper">
+            O QR contém apenas o identificador do aluno. Os dados oficiais são buscados na planilha.
+          </p>
+
+          <div id="reader" class="reader"></div>
+
+          <div class="manual-box">
+            <h4>Registro manual</h4>
+            <input id="manualCode" type="text" placeholder="Cole o conteúdo do QR Code ou o ID do aluno" />
+            <button id="manualRegisterBtn" class="btn" type="button">Registrar presença manualmente</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>Resultado da última leitura</h3>
+          <div id="scanResult" class="scan-result empty-state">
+            Ainda não houve leitura.
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="history">
+      <article class="card">
+        <div class="card__head">
+          <h3>Histórico local de leituras</h3>
+          <div class="actions">
+            <button id="exportBtn" class="btn btn--secondary" type="button">Exportar CSV</button>
+            <button id="clearLogsBtn" class="btn btn--danger" type="button">Limpar histórico</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Aluno</th>
+                <th>Sala</th>
+                <th>RA</th>
+                <th>Data</th>
+                <th>Hora</th>
+                <th>Status</th>
+                <th>Mensagem</th>
+              </tr>
+            </thead>
+            <tbody id="historyTable"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
